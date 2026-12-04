@@ -36,6 +36,8 @@ add_library(${PACK_NAME} STATIC
 	src/SvgPathParser.h
 	src/SvgThumbnail.cpp
 	src/SvgThumbnail.h
+	src/PlotSvgFormats.cpp
+	src/PlotSvgFormats.h
 )
 target_link_libraries(${PACK_NAME} PUBLIC rigkit)
 if(TARGET rigPlotComponent)
@@ -50,6 +52,11 @@ target_include_directories(${PACK_NAME} PUBLIC
 if(TARGET blend2d)
 	target_compile_definitions(${PACK_NAME} PRIVATE RIGSVG_HAS_BLEND2D)
 	target_link_libraries(${PACK_NAME} PRIVATE blend2d)
+endif()
+# File-browser Icons decoder is ImGui chrome only; keep IO pack linkable without UI.
+if(TARGET rigImGui)
+	target_compile_definitions(${PACK_NAME} PRIVATE RIGSVG_HAS_RIGIMGUI=1)
+	target_link_libraries(${PACK_NAME} PRIVATE rigImGui)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/tools/svg_smoke.cpp")

@@ -16,12 +16,17 @@ clip, and named font-faces.
 
 Depends on **rigPlotComponent**.
 
-When a host `IMui` is attached, the pack registers a `.svg` file-browser Icons
-decoder. The worker paints `PathFlatten` contours and stamps glyphs with the
+`setup()` registers `.svg` on `plot::PlotFormatRegistry` when an engine ECS is
+live (`svg::registerPlotFormats`). Standalone `loadFile` / `writeFile` need no
+**rigPlotter**.
+
+When **rigImGui** `Mui` is attached (soft link at configure time), the pack
+registers a `.svg` file-browser Icons decoder on `Mui::registerFileThumbnailDecoder`.
+The worker paints `PathFlatten` contours and stamps glyphs with the
 `imstb_truetype.h` already shipped by **rigImTui** / **rigImGui** (no extra copy).
 CPU RGBA (Blend2D only if that target is already linked). Import/export is still
-`loadFile` / `writeFile`. The fallback face is `Roboto-Regular.ttf` from the host
-fonts directory.
+`loadFile` / `writeFile` without a UI pack. The fallback face is
+`Roboto-Regular.ttf` from the host fonts directory.
 
 ```cpp
 rigkit::plot::ParsedPathDoc doc;

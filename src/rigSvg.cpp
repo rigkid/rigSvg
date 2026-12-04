@@ -1,18 +1,19 @@
 #include "rigSvg.h"
+#include "PlotSvgFormats.h"
 
 #include "SvgThumbnail.h"
-#include "core/IMui.h"
 #include "core/RigKitEngine.h"
 #include "core/pack/PackRegistry.h"
 
 #include <spdlog/spdlog.h>
 
+#if defined(RIGSVG_HAS_RIGIMGUI)
+#include "rigImGui.h"
+#endif
+
 namespace rigkit {
 
-rigSvg::rigSvg() : IPack("rigSvg") {
-	
-
-}
+rigSvg::rigSvg() : IPack("rigSvg") {}
 
 bool rigSvg::init() {
 	spdlog::info("[rigSvg] init");
@@ -20,6 +21,13 @@ bool rigSvg::init() {
 }
 
 void rigSvg::setup() {
+	auto* engine = getEngine();
+	if (engine) {
+		if (auto* ecs = engine->getECSManager()) {
+			svg::registerPlotFormats(*ecs);
+		}
+	}
+
 	spdlog::info("[rigSvg] setup (load/write API ready)");
 	registerFileThumbnails();
 }
@@ -29,15 +37,20 @@ void rigSvg::onUiAttached() {
 }
 
 void rigSvg::registerFileThumbnails() {
+#if defined(RIGSVG_HAS_RIGIMGUI)
 	auto* engine = getEngine();
-	auto* ui = engine ? engine->getUiManager() : nullptr;
-	if (!ui) {
+	if (!engine) {
 		return;
 	}
-	ui->registerFileThumbnailDecoder(".svg", [](const std::string& path, int maxEdge,
-											   IMui::FileThumbnailPixels& out) {
+	Mui* mui = authorMui(*engine);
+	if (!mui) {
+		return;
+	}
+	mui->registerFileThumbnailDecoder(".svg", [](const std::string& path, int maxEdge,
+												 Mui::FileThumbnailPixels& out) {
 		return svg::rasterizeFileThumbnail(path, maxEdge, out.w, out.h, out.rgba);
 	});
+#endif
 }
 
 } // namespace rigkit
