@@ -108,7 +108,7 @@ void registerPlotFormats(MEcs& ecs) {
 			return {};
 		}
 		plot::applyPathImportMode(out, ctx.options.svgLayers());
-		if (ctx.options.svgFlipY) {
+		if (ctx.spatialFrame.screenYUp()) {
 			flipParsedSvgY(out);
 		}
 		plot::FormatImportResult result;
@@ -122,7 +122,7 @@ void registerPlotFormats(MEcs& ecs) {
 		if (!ctx.exportOptions.authoredPaint) {
 			flattenToPenStrokes(parsed);
 		}
-		if (ctx.options.svgFlipY) {
+		if (ctx.spatialFrame.screenYUp()) {
 			flipParsedSvgY(parsed);
 		}
 		const float w = ctx.pageSize.x > 0.f ? ctx.pageSize.x : 210.f;

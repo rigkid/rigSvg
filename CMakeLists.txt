@@ -36,6 +36,7 @@ add_library(${PACK_NAME} STATIC
 	src/SvgPathParser.h
 	src/SvgThumbnail.cpp
 	src/SvgThumbnail.h
+	src/PathImportMode.cpp
 	src/PlotSvgFormats.cpp
 	src/PlotSvgFormats.h
 )
