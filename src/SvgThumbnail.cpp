@@ -129,7 +129,7 @@ glm::vec4 sampleGradient(const ecs::CGradient& g, float t) {
 }
 
 glm::vec4 paintAt(const plot::ParsedPathDoc& doc, int32_t paint, const glm::vec4& solid,
-				  const plot::PathBounds& b, float x, float y) {
+				  const path::PathBounds& b, float x, float y) {
 	if (paint < 0 || paint >= static_cast<int32_t>(doc.paints.gradients.size())) {
 		return solid;
 	}
@@ -272,16 +272,16 @@ void drawTexts(Tile& tile, const plot::ParsedPathDoc& doc) {
 }
 
 void fillPath(Tile& tile, const plot::ParsedPathDoc& doc, const ecs::CPaths& bag, size_t i) {
-	const auto contours = plot::flattenPathContours(bag.paths[i], 0.35f);
+	const auto contours = path::flattenPathContours(bag.paths[i], 0.35f);
 	if (contours.empty()) {
 		return;
 	}
-	const plot::PathBounds b = plot::boundsOfPath(bag.paths[i], 0.35f);
+	const path::PathBounds b = path::boundsOfPath(bag.paths[i], 0.35f);
 	const bool evenOdd = bag.isEvenOdd(i);
 	const std::string clipId = i < bag.pathClipId.size() ? bag.pathClipId[i] : std::string();
 	std::vector<std::vector<glm::vec2>> clipContours;
 	if (const auto* clip = findClip(doc, clipId)) {
-		clipContours = plot::flattenPathContours(clip->path, 0.35f);
+		clipContours = path::flattenPathContours(clip->path, 0.35f);
 	}
 	const int minX = std::max(0, static_cast<int>(std::floor(b.minX * tile.scale + tile.ox)) - 2);
 	const int minY = std::max(0, static_cast<int>(std::floor(b.minY * tile.scale + tile.oy)) - 2);
@@ -330,7 +330,7 @@ bool rasterBlend2D(const plot::ParsedPathDoc& doc, Tile& tile) {
 	for (const auto& layer : doc.layers) {
 		const auto& bag = layer.paths;
 		for (size_t i = 0; i < bag.paths.size(); ++i) {
-			const auto contours = plot::flattenPathContours(bag.paths[i], 0.25f);
+			const auto contours = path::flattenPathContours(bag.paths[i], 0.25f);
 			if (contours.empty()) {
 				continue;
 			}
@@ -419,7 +419,7 @@ bool measureDoc(const plot::ParsedPathDoc& doc, float& x0, float& y0, float& w, 
 	};
 	for (const auto& layer : doc.layers) {
 		for (const auto& p : layer.paths.paths) {
-			const plot::PathBounds b = plot::boundsOfPath(p, 0.5f);
+			const path::PathBounds b = path::boundsOfPath(p, 0.5f);
 			if (b.empty) {
 				continue;
 			}

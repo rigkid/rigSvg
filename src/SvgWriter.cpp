@@ -299,7 +299,7 @@ const char* spreadStr(ecs::CGradient::Spread s) {
 }
 
 std::string emitGradient(std::ostringstream& defs, const ecs::CGradient& g,
-						 const plot::PathBounds& b, int& nextId) {
+						 const path::PathBounds& b, int& nextId) {
 	const std::string id = "g" + std::to_string(nextId++);
 	float minX = b.minX, minY = b.minY, w = b.maxX - b.minX, h = b.maxY - b.minY;
 	if (b.empty || w <= 0.f || h <= 0.f) {
@@ -375,7 +375,7 @@ bool writeString(const plot::ParsedPathDoc& doc, float paperWMm, float paperHMm,
 		defs << "    </clipPath>\n";
 	}
 
-	auto gradUrl = [&](int32_t paintIndex, const plot::PathBounds& b) -> std::string {
+	auto gradUrl = [&](int32_t paintIndex, const path::PathBounds& b) -> std::string {
 		if (paintIndex < 0 || paintIndex >= static_cast<int>(doc.paints.gradients.size())) {
 			return {};
 		}
@@ -411,7 +411,7 @@ bool writeString(const plot::ParsedPathDoc& doc, float paperWMm, float paperHMm,
 			if (bag.isTravel(i) || bag.paths[i].empty()) {
 				continue;
 			}
-			const plot::PathBounds b = plot::boundsOfPath(bag.paths[i]);
+			const path::PathBounds b = path::boundsOfPath(bag.paths[i]);
 			body << "    <path";
 			if (i < bag.pathId.size() && !bag.pathId[i].empty()) {
 				body << " id=\"" << esc(bag.pathId[i]) << "\"";

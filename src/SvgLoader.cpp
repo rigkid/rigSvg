@@ -725,7 +725,7 @@ float parseOffset(const std::string& s) {
 	return parseFloat(s);
 }
 
-int ensureGradient(plot::ParsedPathDoc& doc, const SvgGradDef& def, const plot::PathBounds& b,
+int ensureGradient(plot::ParsedPathDoc& doc, const SvgGradDef& def, const path::PathBounds& b,
 				   std::unordered_map<std::string, int>& idMap) {
 	auto it = idMap.find(def.id);
 	if (it != idMap.end()) {
@@ -767,7 +767,7 @@ void appendPaintedPath(plot::ParsedPathDoc& doc, const std::string& layer, ecs::
 	const size_t i = bag.paths.size();
 	bag.paths.push_back(std::move(path));
 
-	const plot::PathBounds b = plot::boundsOfPath(bag.paths.back());
+	const path::PathBounds b = path::boundsOfPath(bag.paths.back());
 
 	bag.pathFilled.resize(i + 1, 0);
 	bag.pathStroked.resize(i + 1, 0);
