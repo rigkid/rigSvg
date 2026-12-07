@@ -450,6 +450,36 @@ bool writeString(const plot::ParsedPathDoc& doc, float paperWMm, float paperHMm,
 			if (stroked) {
 				const float sw = bag.strokeWidth(i, 1.f);
 				body << " stroke-width=\"" << sw << "\"";
+				const uint8_t cap = bag.strokeCap(i);
+				if (cap == 1) {
+					body << " stroke-linecap=\"square\"";
+				} else if (cap == 2) {
+					body << " stroke-linecap=\"round\"";
+				}
+				const uint8_t join = bag.strokeJoin(i);
+				if (join == 1) {
+					body << " stroke-linejoin=\"bevel\"";
+				} else if (join == 2) {
+					body << " stroke-linejoin=\"round\"";
+				}
+				const float ml = bag.miterLimit(i);
+				if (join == 0 && std::abs(ml - 4.f) > 1e-3f) {
+					body << " stroke-miterlimit=\"" << ml << "\"";
+				}
+				if (bag.isDashed(i)) {
+					body << " stroke-dasharray=\"";
+					for (size_t di = 0; di < bag.pathDash[i].size(); ++di) {
+						if (di > 0) {
+							body << ' ';
+						}
+						body << bag.pathDash[i][di];
+					}
+					body << "\"";
+					const float doff = bag.dashOffset(i);
+					if (std::abs(doff) > 1e-4f) {
+						body << " stroke-dashoffset=\"" << doff << "\"";
+					}
+				}
 				const int32_t sp = bag.strokePaint(i);
 				if (sp != ecs::kPaintSolid) {
 					const std::string id = gradUrl(sp, b);

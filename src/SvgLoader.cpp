@@ -401,12 +401,22 @@ struct PaintSpec {
 	glm::vec4 fillColor{0.f, 0.f, 0.f, 1.f};
 	glm::vec4 strokeColor{0.f, 0.f, 0.f, 1.f};
 	float strokeWidth = 1.f;
+	uint8_t strokeCap = 0;	///< 0 = butt, 1 = square, 2 = round
+	uint8_t strokeJoin = 0; ///< 0 = miter, 1 = bevel, 2 = round
+	float miterLimit = 4.f;
+	std::vector<float> dash;
+	float dashOffset = 0.f;
 	std::string fillUrl;
 	std::string strokeUrl;
 	bool evenOdd = false;
 	bool hasFill = false;
 	bool hasStroke = false;
 	bool hasStrokeWidth = false;
+	bool hasStrokeCap = false;
+	bool hasStrokeJoin = false;
+	bool hasMiterLimit = false;
+	bool hasDash = false;
+	bool hasDashOffset = false;
 	bool hasFillRule = false;
 	std::string clipUrl;
 	bool hasClip = false;
@@ -531,6 +541,90 @@ PaintSpec paintOverridesFromTag(const std::string& tag,
 		p.strokeWidth = parseFloat(sw, p.strokeWidth);
 	}
 
+	const std::string cap = get("stroke-linecap");
+	if (!cap.empty()) {
+		const std::string l = toLower(cap);
+		if (l == "butt") {
+			p.strokeCap = 0;
+			p.hasStrokeCap = true;
+		} else if (l == "square") {
+			p.strokeCap = 1;
+			p.hasStrokeCap = true;
+		} else if (l == "round") {
+			p.strokeCap = 2;
+			p.hasStrokeCap = true;
+		}
+	}
+
+	const std::string join = get("stroke-linejoin");
+	if (!join.empty()) {
+		const std::string l = toLower(join);
+		if (l == "miter") {
+			p.strokeJoin = 0;
+			p.hasStrokeJoin = true;
+		} else if (l == "bevel") {
+			p.strokeJoin = 1;
+			p.hasStrokeJoin = true;
+		} else if (l == "round") {
+			p.strokeJoin = 2;
+			p.hasStrokeJoin = true;
+		}
+	}
+
+	const std::string ml = get("stroke-miterlimit");
+	if (!ml.empty()) {
+		const float v = parseFloat(ml, p.miterLimit);
+		if (v >= 1.f) {
+			p.miterLimit = v;
+			p.hasMiterLimit = true;
+		}
+	}
+
+	const std::string da = get("stroke-dasharray");
+	if (!da.empty()) {
+		const std::string l = toLower(da);
+		if (l == "none") {
+			p.dash.clear();
+			p.hasDash = true;
+		} else {
+			std::vector<float> vals;
+			size_t pos = 0;
+			while (pos < da.size()) {
+				while (pos < da.size() &&
+					   (da[pos] == ',' || std::isspace(static_cast<unsigned char>(da[pos])))) {
+					++pos;
+				}
+				if (pos >= da.size()) {
+					break;
+				}
+				const char* start = da.c_str() + pos;
+				char* end = nullptr;
+				const float v = std::strtof(start, &end);
+				if (end == start) {
+					break;
+				}
+				if (v >= 0.f && std::isfinite(v)) {
+					vals.push_back(v);
+				}
+				pos = static_cast<size_t>(end - da.c_str());
+				// Skip optional CSS unit suffix (e.g. "px", "mm")
+				while (pos < da.size() && std::isalpha(static_cast<unsigned char>(da[pos]))) {
+					++pos;
+				}
+			}
+			if (!vals.empty()) {
+				p.dash = std::move(vals);
+				p.hasDash = true;
+			}
+		}
+	}
+
+	const std::string doff = get("stroke-dashoffset");
+	if (!doff.empty()) {
+		p.dashOffset = parseFloat(doff, 0.f);
+		p.hasDashOffset = true;
+	}
+
 	const std::string fr = get("fill-rule");
 	if (!fr.empty()) {
 		const std::string l = toLower(fr);
@@ -569,6 +663,26 @@ PaintSpec resolvePaint(const PaintSpec& parent, const PaintSpec& local) {
 	if (local.hasStrokeWidth) {
 		out.strokeWidth = local.strokeWidth;
 		out.hasStrokeWidth = true;
+	}
+	if (local.hasStrokeCap) {
+		out.strokeCap = local.strokeCap;
+		out.hasStrokeCap = true;
+	}
+	if (local.hasStrokeJoin) {
+		out.strokeJoin = local.strokeJoin;
+		out.hasStrokeJoin = true;
+	}
+	if (local.hasMiterLimit) {
+		out.miterLimit = local.miterLimit;
+		out.hasMiterLimit = true;
+	}
+	if (local.hasDash) {
+		out.dash = local.dash;
+		out.hasDash = true;
+	}
+	if (local.hasDashOffset) {
+		out.dashOffset = local.dashOffset;
+		out.hasDashOffset = true;
 	}
 	if (local.hasFillRule) {
 		out.evenOdd = local.evenOdd;
@@ -671,7 +785,31 @@ void appendPaintedPath(plot::ParsedPathDoc& doc, const std::string& layer, ecs::
 	bag.pathFillRule[i] = paint.evenOdd ? 1 : 0;
 	bag.pathColors[i] = paint.fillColor;
 	bag.pathStrokeColors[i] = paint.strokeColor;
-	bag.pathStrokeWidths[i] = paint.strokeWidth * std::max(1e-6f, xform.strokeScale());
+	const float strokeScale = std::max(1e-6f, xform.strokeScale());
+	bag.pathStrokeWidths[i] = paint.strokeWidth * strokeScale;
+	if (paint.strokeCap != 0) {
+		bag.pathStrokeCap.resize(i + 1, 0);
+		bag.pathStrokeCap[i] = paint.strokeCap;
+	}
+	if (paint.strokeJoin != 0) {
+		bag.pathStrokeJoin.resize(i + 1, 0);
+		bag.pathStrokeJoin[i] = paint.strokeJoin;
+	}
+	if (std::abs(paint.miterLimit - 4.f) > 1e-4f) {
+		bag.pathMiterLimit.resize(i + 1, 4.f);
+		bag.pathMiterLimit[i] = std::max(1.f, paint.miterLimit);
+	}
+	if (!paint.dash.empty()) {
+		bag.pathDash.resize(i + 1);
+		bag.pathDash[i].reserve(paint.dash.size());
+		for (float v : paint.dash) {
+			bag.pathDash[i].push_back(v * strokeScale);
+		}
+	}
+	if (std::abs(paint.dashOffset) > 1e-6f) {
+		bag.pathDashOffset.resize(i + 1, 0.f);
+		bag.pathDashOffset[i] = paint.dashOffset * strokeScale;
+	}
 	bag.pathClipId[i] = paint.clipUrl;
 	bag.pathId[i] = id;
 
@@ -913,8 +1051,8 @@ std::string trimCopy(std::string s) {
 
 std::string stripQuotes(std::string s) {
 	s = trimCopy(std::move(s));
-	if (s.size() >= 2 && ((s.front() == '"' && s.back() == '"') ||
-						  (s.front() == '\'' && s.back() == '\''))) {
+	if (s.size() >= 2 &&
+		((s.front() == '"' && s.back() == '"') || (s.front() == '\'' && s.back() == '\''))) {
 		return s.substr(1, s.size() - 2);
 	}
 	return s;
@@ -967,7 +1105,8 @@ ecs::CPath shapeFromTag(const std::string& tag) {
 	}
 	if (isTag(tag, "circle")) {
 		const float r = parseFloat(attrValue(tag, "r"));
-		return makeEllipse(parseFloat(attrValue(tag, "cx")), parseFloat(attrValue(tag, "cy")), r, r);
+		return makeEllipse(parseFloat(attrValue(tag, "cx")), parseFloat(attrValue(tag, "cy")), r,
+						   r);
 	}
 	if (isTag(tag, "ellipse")) {
 		return makeEllipse(parseFloat(attrValue(tag, "cx")), parseFloat(attrValue(tag, "cy")),
@@ -1208,7 +1347,7 @@ bool loadString(const std::string& svgText, plot::ParsedPathDoc& out) {
 			continue;
 		}
 		if (isTag(tag, "g")) {
-			// Nested groups inherit paint/transform but stay on the same layer  - 
+			// Nested groups inherit paint/transform but stay on the same layer  -
 			// Ghostscript Tiger has hundreds of fill-only <g> wrappers per path.
 			const std::string name = (groups.size() <= 1) ? layerNameFromGroup(tag) : groups.top();
 			groups.push(name);

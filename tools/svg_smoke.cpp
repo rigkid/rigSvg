@@ -6,12 +6,12 @@
 
 #include "core/util/AppPaths.h"
 
+#include <glm/glm.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
-#include <glm/glm.hpp>
 #include <string>
 #include <vector>
 
@@ -393,7 +393,8 @@ int main(int argc, char** argv) {
 
 	// SVG > document > SVG: arc flags, text, textPath, clip, and font-face.
 	{
-		const fs::path round = fs::path(__FILE__).parent_path() / "fixtures" / "document-roundtrip.svg";
+		const fs::path round =
+			fs::path(__FILE__).parent_path() / "fixtures" / "document-roundtrip.svg";
 		rigkit::plot::ParsedPathDoc src;
 		if (!rigkit::svg::loadFile(round.string(), src)) {
 			std::printf("svg_smoke FAIL document fixture load\n");
@@ -463,9 +464,9 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 		std::string xml;
-		if (!rigkit::svg::writeString(mid, 240.f, 120.f, xml) || xml.find("A20") == std::string::npos ||
-			xml.find("Hello") == std::string::npos || xml.find("hole") == std::string::npos ||
-			xml.find("Roboto") == std::string::npos) {
+		if (!rigkit::svg::writeString(mid, 240.f, 120.f, xml) ||
+			xml.find("A20") == std::string::npos || xml.find("Hello") == std::string::npos ||
+			xml.find("hole") == std::string::npos || xml.find("Roboto") == std::string::npos) {
 			std::printf("svg_smoke FAIL document SVG write\n");
 			return 1;
 		}
@@ -511,6 +512,57 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 		std::printf("svg_smoke text thumb ok %dx%d ink=%zu\n", tw, th, ink);
+	}
+
+	// Stroke attributes: linecap, linejoin, miterlimit, dasharray, dashoffset round-trip.
+	{
+		const std::string strokeSvg =
+			"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\">"
+			"<g stroke=\"#112233\" stroke-width=\"3\" stroke-linecap=\"round\" "
+			"stroke-linejoin=\"bevel\" stroke-dasharray=\"8 3 1 3\" stroke-dashoffset=\"2\">"
+			"<path d=\"M10 10 L90 10 L90 90\" fill=\"none\"/>"
+			"<path d=\"M10 50 L90 50\" fill=\"none\" stroke-linecap=\"square\" "
+			"stroke-linejoin=\"miter\" stroke-miterlimit=\"7\" stroke-dasharray=\"none\"/>"
+			"</g></svg>";
+		rigkit::plot::ParsedPathDoc sd;
+		if (!rigkit::svg::loadString(strokeSvg, sd) || sd.layers.empty() ||
+			sd.layers[0].paths.paths.size() != 2) {
+			std::printf("svg_smoke FAIL stroke style load\n");
+			return 1;
+		}
+		const auto& b0 = sd.layers[0].paths;
+		if (b0.strokeCap(0) != 2 || b0.strokeJoin(0) != 1 || !b0.isDashed(0) ||
+			b0.pathDash[0].size() != 4 || std::fabs(b0.dashOffset(0) - 2.f) > 1e-3f) {
+			std::printf("svg_smoke FAIL stroke style path 0\n");
+			return 1;
+		}
+		if (b0.strokeCap(1) != 1 || b0.strokeJoin(1) != 0 ||
+			std::fabs(b0.miterLimit(1) - 7.f) > 1e-3f || b0.isDashed(1)) {
+			std::printf("svg_smoke FAIL stroke style path 1\n");
+			return 1;
+		}
+		const fs::path strokeOut = fs::temp_directory_path() / "rigsvg_smoke_stroke.svg";
+		if (!rigkit::svg::writeFile(sd, strokeOut.string(), 100.f, 100.f)) {
+			std::printf("svg_smoke FAIL stroke style write\n");
+			return 1;
+		}
+		rigkit::plot::ParsedPathDoc sd2;
+		const bool ok2 = rigkit::svg::loadFile(strokeOut.string(), sd2);
+		std::error_code ec;
+		fs::remove(strokeOut, ec);
+		if (!ok2 || sd2.layers.empty() || sd2.layers[0].paths.paths.size() != 2) {
+			std::printf("svg_smoke FAIL stroke style reload\n");
+			return 1;
+		}
+		const auto& b2 = sd2.layers[0].paths;
+		if (b2.strokeCap(0) != 2 || b2.strokeJoin(0) != 1 || !b2.isDashed(0) ||
+			b2.pathDash[0].size() != 4 || std::fabs(b2.dashOffset(0) - 2.f) > 1e-2f ||
+			b2.strokeCap(1) != 1 || b2.strokeJoin(1) != 0 ||
+			std::fabs(b2.miterLimit(1) - 7.f) > 1e-2f || b2.isDashed(1)) {
+			std::printf("svg_smoke FAIL stroke style roundtrip mismatch\n");
+			return 1;
+		}
+		std::printf("svg_smoke stroke-style roundtrip ok\n");
 	}
 
 	std::printf("svg_smoke ok paths=%zu paints=%zu fillGrads=%zu strokeGrads=%zu roundtrip=%zu\n",
