@@ -50,6 +50,7 @@ endif()
 target_include_directories(${PACK_NAME} PUBLIC
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/src>
 )
+target_compile_definitions(${PACK_NAME} PUBLIC RIGKIT_HAS_RIGSVG=1)
 if(TARGET blend2d)
 	target_compile_definitions(${PACK_NAME} PRIVATE RIGSVG_HAS_BLEND2D)
 	target_link_libraries(${PACK_NAME} PRIVATE blend2d)
